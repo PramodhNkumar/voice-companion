@@ -1,0 +1,4 @@
+# Objective: Python dependencies for CPU-only execution
+fastapi
+uvicorn
+python-multipart

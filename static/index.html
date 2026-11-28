@@ -1,0 +1,53 @@
+<!-- Objective: 60/40 Split UI, YouTube IFrame, Space PTT, Telemetry HUD -->
+ <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Voice-AI Skeleton Test</title>
+  <style>
+    body { font-family: sans-serif; padding: 24px; background: #111; color: #eee; }
+    button { padding: 10px 16px; margin-right: 10px; cursor: pointer; font-size: 14px; }
+    pre { background: #222; padding: 16px; border-radius: 6px; margin-top: 20px; }
+  </style>
+</head>
+<body>
+  <h2>Hello World — Full-Stack Contract Test</h2>
+  <button onclick="testCompile()">1. Test /api/compile</button>
+  <button onclick="testAsk()">2. Test /api/ask</button>
+  <button onclick="testReplay()">3. Test /api/replay</button>
+  <pre id="output">Click a button to test the backend contract...</pre>
+
+  <script>
+    const out = document.getElementById("output");
+
+    async function testCompile() {
+      const res = await fetch("/api/compile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ youtube_url: "https://youtube.com/watch?v=demo" })
+      });
+      out.textContent = JSON.stringify(await res.json(), null, 2);
+    }
+
+    async function testAsk() {
+      const form = new FormData();
+      form.append("audio", new Blob(["dummy-wav"], { type: "audio/wav" }), "test.wav");
+      form.append("video_id", "dummy_video_123");
+      form.append("timestamp_sec", "862");
+      form.append("timbre_id", "professor");
+
+      const res = await fetch("/api/ask", { method: "POST", body: form });
+      out.textContent = JSON.stringify(await res.json(), null, 2);
+    }
+
+    async function testReplay() {
+      const res = await fetch("/api/replay", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ vocoder_phonetic: "ஐகன்வேல்யூ", timbre_id: "buddy" })
+      });
+      out.textContent = JSON.stringify(await res.json(), null, 2);
+    }
+  </script>
+</body>
+</html>
