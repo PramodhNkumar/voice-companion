@@ -1,52 +1,713 @@
 <!-- Objective: 60/40 Split UI, YouTube IFrame, Space PTT, Telemetry HUD -->
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Voice-AI Skeleton Test</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voice-AI Unit Economics — Tanglish STEM Companion</title>
   <style>
-    body { font-family: sans-serif; padding: 24px; background: #111; color: #eee; }
-    button { padding: 10px 16px; margin-right: 10px; cursor: pointer; font-size: 14px; }
-    pre { background: #222; padding: 16px; border-radius: 6px; margin-top: 20px; }
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --green: #2ea043;
+      --amber: #d29922;
+      --blue: #58a6ff;
+      --purple: #bc8cff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: grid;
+      grid-template-rows: 1fr 120px;
+      overflow: hidden;
+    }
+    .main-grid {
+      display: grid;
+      grid-template-columns: 60% 40%;
+      overflow: hidden;
+    }
+    .left-pane, .right-pane {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+    .left-pane { border-right: 1px solid var(--border); }
+    .url-bar { display: flex; gap: 8px; }
+    .url-bar input {
+      flex: 1;
+      padding: 10px 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    button {
+      padding: 10px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #21262d;
+      color: var(--text);
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover { background: #30363d; }
+    button.primary { background: #1f6feb; border-color: #388bfd; }
+    button.primary:hover { background: #388bfd; }
+
+    .player-wrap {
+      flex: 1;
+      background: #000;
+      border-radius: 8px;
+      overflow: hidden;
+      min-height: 280px;
+      border: 1px solid var(--border);
+    }
+    #yt-player { width: 100%; height: 100%; }
+
+    .ptt-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--panel);
+      padding: 12px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .mic-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+    }
+    .mic-dot.recording {
+      background: var(--green);
+      box-shadow: 0 0 0 6px rgba(46, 160, 67, 0.35);
+      animation: pulse 1s infinite;
+    }
+    .mic-dot.amber {
+      background: var(--amber);
+      box-shadow: 0 0 0 6px rgba(210, 153, 34, 0.4);
+    }
+    @keyframes pulse {
+      0% { transform: scale(0.95); }
+      50% { transform: scale(1.15); }
+      100% { transform: scale(0.95); }
+    }
+    #ptt-status { flex: 1; font-size: 13px; color: var(--muted); }
+
+    /* Right Pane Telemetry HUD */
+    .hud-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+    .hud-header h2 { font-size: 16px; }
+    .badge {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(46, 160, 67, 0.15);
+      color: #3fb950;
+      border: 1px solid rgba(46, 160, 67, 0.4);
+    }
+    .hero-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .metric-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .metric-card .label { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+    .metric-card .value { font-size: 22px; font-weight: 700; margin-top: 4px; color: #3fb950; }
+    .metric-card .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .voice-profiles { display: flex; gap: 8px; }
+    .voice-btn { flex: 1; text-transform: capitalize; }
+    .voice-btn.active { background: #1f6feb; border-color: #58a6ff; }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 13px;
+    }
+    .card h3 {
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .kv-grid {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      row-gap: 6px;
+      column-gap: 12px;
+      font-size: 13px;
+    }
+    .kv-grid .val { font-family: ui-monospace, monospace; color: var(--blue); }
+
+    .answer-box { line-height: 1.5; font-size: 14px; }
+    .term-hl {
+      background: rgba(188, 140, 255, 0.2);
+      color: var(--purple);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+    .local-context-box {
+      display: none;
+      border-color: var(--amber);
+      background: rgba(210, 153, 34, 0.08);
+    }
+
+    /* Bottom 120px Bar */
+    .bottom-bar {
+      height: 120px;
+      border-top: 1px solid var(--border);
+      background: var(--panel);
+      padding: 10px 16px;
+      display: grid;
+      grid-template-columns: 38% 62%;
+      gap: 16px;
+      overflow: hidden;
+    }
+    .skill-meta { display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+    .pills { display: flex; flex-wrap: wrap; gap: 5px; overflow-y: auto; max-height: 68px; }
+    .pill {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #21262d;
+      border: 1px solid var(--border);
+      color: var(--blue);
+    }
+    .qa-log {
+      border-left: 1px solid var(--border);
+      padding-left: 16px;
+      overflow-y: auto;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .qa-log .q { color: var(--muted); }
+    .qa-log .a { color: var(--text); margin-bottom: 6px; }
   </style>
 </head>
 <body>
-  <h2>Hello World — Full-Stack Contract Test</h2>
-  <button onclick="testCompile()">1. Test /api/compile</button>
-  <button onclick="testAsk()">2. Test /api/ask</button>
-  <button onclick="testReplay()">3. Test /api/replay</button>
-  <pre id="output">Click a button to test the backend contract...</pre>
 
+  <div class="main-grid">
+    <!-- LEFT PANE (60%): YouTube Player + Space PTT -->
+    <div class="left-pane">
+      <div class="url-bar">
+        <input id="yt-url" type="text" value="https://www.youtube.com/watch?v=PFDu9oVAE-g" placeholder="Paste YouTube STEM lecture URL..." />
+        <button class="primary" onclick="compileLecture()">Compile Skill File</button>
+      </div>
+
+      <div class="player-wrap">
+        <div id="yt-player"></div>
+      </div>
+
+      <div class="ptt-bar">
+        <div id="mic-dot" class="mic-dot"></div>
+        <div id="ptt-status">Hold <b>SPACE</b> (or hold button) to ask in Tanglish. Say "Ok continue" to resume.</div>
+        <button id="ptt-btn" onmousedown="startRecording()" onmouseup="stopRecording()" onmouseleave="if(isRecording) stopRecording()">Hold to Ask</button>
+        <button onclick="sendNoiseTest()" title="Sends a valid 0.2s WAV to verify Silero VAD noise rejection">Test Noise Gate</button>
+      </div>
+    </div>
+
+    <!-- RIGHT PANE (40%): Telemetry HUD -->
+    <div class="right-pane">
+      <div class="hud-header">
+        <h2>Edge Voice Telemetry HUD</h2>
+        <span class="badge">Local Voice I/O • 0 Cloud Audio</span>
+      </div>
+
+      <div class="hero-metrics">
+        <div class="metric-card">
+          <div class="label">Cloud TTS Cost</div>
+          <div class="value" id="m-cost">$0.00</div>
+          <div class="sub">Synthesized locally on CPU</div>
+        </div>
+        <div class="metric-card">
+          <div class="label">Cloud Audio Tokens</div>
+          <div class="value" id="m-cloud-audio">0</div>
+          <div class="sub">No cloud-generated audio, ever</div>
+        </div>
+      </div>
+
+      <div>
+        <div style="font-size:11px; color:var(--muted); text-transform:uppercase; margin-bottom:6px;">
+          Local Voice Profile (Click to Replay — 0 Cloud Calls)
+        </div>
+        <div class="voice-profiles">
+          <button class="voice-btn active" data-voice="professor" onclick="selectVoice('professor')">Professor</button>
+          <button class="voice-btn" data-voice="tutor" onclick="selectVoice('tutor')">Tutor</button>
+          <button class="voice-btn" data-voice="buddy" onclick="selectVoice('buddy')">Buddy</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Exam-Ready English Answer</h3>
+        <div id="english-answer" class="answer-box" style="color:var(--muted);">
+          Textbook-standard answer will appear here...
+        </div>
+      </div>
+      <div class="card">
+        <h3>Tanglish Explanation (HUD)</h3>
+        <div id="hud-answer" class="answer-box" style="color:var(--muted);">
+          Hold SPACE and ask a doubt about the lecture...
+        </div>
+      </div>
+
+      <div id="local-context-card" class="card local-context-box">
+        <h3 style="color:var(--amber);">Local Context (Last 30s — LLM Timed Out >3s)</h3>
+        <div id="local-context-text" style="font-size:12px; color:var(--text);"></div>
+      </div>
+
+      <div class="card">
+        <h3>Separated Token Accounting (This Turn)</h3>
+        <div class="kv-grid">
+          <span>Actual Cloud Text Tokens (API usage JSON)</span><span class="val" id="m-text-tok">0</span>
+          <span>Est. Avoided Cloud Audio Tokens (Q&A turn only)</span><span class="val" id="m-avoided-tok">0</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Measured Pipeline Latencies</h3>
+        <div class="kv-grid">
+          <span>Local ASR (faster-whisper int8)</span><span class="val" id="m-asr">— ms</span>
+          <span>Cloud LLM (Romanized English slice)</span><span class="val" id="m-llm">— ms</span>
+          <span>Local TTS + Real-Time Factor</span><span class="val" id="m-tts">— ms (RTF —)</span>
+          <span>Total Question-to-Audio</span><span class="val" id="m-total">— ms</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM BAR (120px): Skill File Size, Glossary Pills, Q&A Log -->
+  <div class="bottom-bar">
+    <div class="skill-meta">
+      <div style="font-size:12px; font-weight:600;">
+        Skill File: <span id="skill-size" style="color:#3fb950;">Not compiled</span>
+        <span style="color:var(--muted); font-weight:400;">(<50 KB cap)</span>
+      </div>
+      <div id="glossary-pills" class="pills"></div>
+    </div>
+    <div id="qa-log" class="qa-log">
+      <div style="color:var(--muted);">Q&A transcript will appear here...</div>
+    </div>
+  </div>
+
+   <script src="https://www.youtube.com/iframe_api"></script>
   <script>
-    const out = document.getElementById("output");
+    let player = null;
+    let currentVideoId = "PFDu9oVAE-g";
+    let selectedVoice = "professor";
+    let lastVocoderPhonetic = "";
+    let currentAudio = null;
+    let activeController = null;
+    let audioQueue = [];
+    let isPlayingQueue = false;
 
-    async function testCompile() {
-      const res = await fetch("/api/compile", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ youtube_url: "https://youtube.com/watch?v=demo" })
+    // Web Audio 16kHz Mono PCM Recorder state
+    let isRecording = false;
+    let audioCtx = null;
+    let mediaStream = null;
+    let processor = null;
+    let recordedChunks = [];
+
+    function onYouTubeIframeAPIReady() {
+      player = new YT.Player("yt-player", {
+        videoId: currentVideoId,
+        playerVars: { rel: 0, modestbranding: 1 }
       });
-      out.textContent = JSON.stringify(await res.json(), null, 2);
     }
 
-    async function testAsk() {
+    window.addEventListener("load", () => {
+      compileLecture();
+    });
+
+    function stopAllAudioAndRequests() {
+      if (activeController) {
+        activeController.abort();
+        activeController = null;
+      }
+      audioQueue = [];
+      isPlayingQueue = false;
+      if (currentAudio) {
+        currentAudio.onended = null;
+        currentAudio.pause();
+        currentAudio.src = "";
+        currentAudio = null;
+      }
+    }
+
+    function highlightTerms(text, terms) {
+      let html = text || "";
+      (terms || []).forEach(term => {
+        const re = new RegExp(`\\b(${term})\\b`, "gi");
+        html = html.replace(re, '<span class="term-hl">$1</span>');
+      });
+      return html;
+    }
+
+    async function compileLecture() {
+      const url = document.getElementById("yt-url").value.trim();
+      document.getElementById("skill-size").textContent = "Compiling...";
+      try {
+        const res = await fetch("/api/compile", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ youtube_url: url }),
+          cache: "no-store"
+        });
+        const data = await res.json();
+        currentVideoId = data.video_id;
+        document.getElementById("skill-size").textContent = `${data.video_id}.json (${data.size_kb} KB)`;
+
+        const pillsEl = document.getElementById("glossary-pills");
+        pillsEl.innerHTML = "";
+        (data.glossary_lock || []).forEach(term => {
+          const span = document.createElement("span");
+          span.className = "pill";
+          span.textContent = term;
+          pillsEl.appendChild(span);
+        });
+
+        if (player && player.cueVideoById) {
+          player.cueVideoById(currentVideoId);
+        }
+      } catch (err) {
+        document.getElementById("skill-size").textContent = "Compile error";
+        console.error(err);
+      }
+    }
+
+    // Spacebar Push-to-Talk (ignore when typing in URL input)
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space" && document.activeElement.tagName !== "INPUT") {
+        e.preventDefault();
+        if (!e.repeat && !isRecording) startRecording();
+      }
+    });
+    window.addEventListener("keyup", (e) => {
+      if (e.code === "Space" && document.activeElement.tagName !== "INPUT") {
+        e.preventDefault();
+        if (isRecording) stopRecording();
+      }
+    });
+
+    async function startRecording() {
+      if (isRecording) return;
+      stopAllAudioAndRequests();
+
+      try {
+        if (player && player.pauseVideo) player.pauseVideo();
+        mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const source = audioCtx.createMediaStreamSource(mediaStream);
+        processor = audioCtx.createScriptProcessor(4096, 1, 1);
+        recordedChunks = [];
+
+        processor.onaudioprocess = (e) => {
+          if (!isRecording) return;
+          recordedChunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+        };
+
+        source.connect(processor);
+        processor.connect(audioCtx.destination);
+        isRecording = true;
+
+        document.getElementById("mic-dot").className = "mic-dot recording";
+        document.getElementById("ptt-status").textContent = "Listening (16 kHz local capture)... Release SPACE to send.";
+      } catch (err) {
+        document.getElementById("ptt-status").textContent = "Microphone access denied. Check browser mic permissions.";
+        console.error(err);
+      }
+    }
+
+    async function stopRecording() {
+      if (!isRecording) return;
+      isRecording = false;
+      const sampleRate = audioCtx ? audioCtx.sampleRate : 48000;
+
+      if (processor) processor.disconnect();
+      if (mediaStream) mediaStream.getTracks().forEach(t => t.stop());
+      if (audioCtx) audioCtx.close();
+
+      document.getElementById("mic-dot").className = "mic-dot";
+      document.getElementById("ptt-status").textContent = "1/4 Question captured — transcribing locally (Whisper)...";
+
+      const wavBlob = encodeWav16k(recordedChunks, sampleRate);
+      await sendAudioToAsk(wavBlob);
+    }
+
+    function downsampleTo16k(buffer, origRate) {
+      if (origRate === 16000) return buffer;
+      const ratio = origRate / 16000;
+      const newLen = Math.round(buffer.length / ratio);
+      const result = new Float32Array(newLen);
+      for (let i = 0; i < newLen; i++) {
+        result[i] = buffer[Math.min(Math.round(i * ratio), buffer.length - 1)];
+      }
+      return result;
+    }
+
+    function encodeWav16k(chunks, origRate) {
+      const totalLen = chunks.reduce((acc, c) => acc + c.length, 0);
+      const merged = new Float32Array(totalLen);
+      let offset = 0;
+      for (const c of chunks) { merged.set(c, offset); offset += c.length; }
+
+      const samples = downsampleTo16k(merged, origRate);
+      const buffer = new ArrayBuffer(44 + samples.length * 2);
+      const view = new DataView(buffer);
+
+      const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+      writeStr(0, "RIFF");
+      view.setUint32(4, 36 + samples.length * 2, true);
+      writeStr(8, "WAVE");
+      writeStr(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, 16000, true);
+      view.setUint32(28, 32000, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, "data");
+      view.setUint32(40, samples.length * 2, true);
+
+      let pos = 44;
+      for (let i = 0; i < samples.length; i++, pos += 2) {
+        const s = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(pos, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+      }
+      return new Blob([buffer], { type: "audio/wav" });
+    }
+
+    async function sendNoiseTest() {
+      stopAllAudioAndRequests();
+      const shortChunk = new Float32Array(3200);
+      for (let i = 0; i < shortChunk.length; i++) shortChunk[i] = (Math.random() - 0.5) * 0.01;
+      const wavBlob = encodeWav16k([shortChunk], 16000);
+      document.getElementById("ptt-status").textContent = "Testing Silero VAD noise gate...";
+      await sendAudioToAsk(wavBlob);
+    }
+
+    async function sendAudioToAsk(wavBlob) {
+      const ts = (player && player.getCurrentTime) ? player.getCurrentTime() : 862;
       const form = new FormData();
-      form.append("audio", new Blob(["dummy-wav"], { type: "audio/wav" }), "test.wav");
-      form.append("video_id", "dummy_video_123");
-      form.append("timestamp_sec", "862");
-      form.append("timbre_id", "professor");
+      form.append("audio", wavBlob, "question.wav");
+      form.append("video_id", currentVideoId);
+      form.append("timestamp_sec", String(ts));
+      form.append("timbre_id", selectedVoice);
 
-      const res = await fetch("/api/ask", { method: "POST", body: form });
-      out.textContent = JSON.stringify(await res.json(), null, 2);
+      stopAllAudioAndRequests();
+      const controller = new AbortController();
+      activeController = controller;
+
+      document.getElementById("ptt-status").textContent = "1/4 Question captured — transcribing locally (Whisper)...";
+
+      let capturedTranscript = "";
+      let capturedHud = "";
+
+      try {
+        const res = await fetch("/api/ask", {
+          method: "POST",
+          body: form,
+          cache: "no-store",
+          signal: controller.signal
+        });
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done || controller.signal.aborted) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop();
+
+          for (const line of lines) {
+            if (!line.trim()) continue;
+            const data = JSON.parse(line);
+
+            if (data.stage === "transcribed") {
+              capturedTranscript = data.transcript_romanized || "[Unclear]";
+              document.getElementById("m-asr").textContent = `${data.asr_ms ?? 0} ms`;
+              document.getElementById("ptt-status").textContent = `2/4 Heard: "${capturedTranscript}" — reasoning with Cloud LLM...`;
+            }
+
+            if (data.stage === "reasoned") {
+              capturedHud = data.hud_text || "";
+              const engEl = document.getElementById("english-answer");
+              if (engEl) engEl.innerHTML = highlightTerms(data.english_answer, data.locked_terms);
+              document.getElementById("hud-answer").innerHTML = highlightTerms(data.hud_text, data.locked_terms);
+              document.getElementById("m-llm").textContent = `${data.llm_ms ?? 0} ms`;
+              document.getElementById("m-text-tok").textContent = data.cloud_text_tokens ?? 0;
+              document.getElementById("local-context-card").style.display = "none";
+              if (data.vocoder_phonetic) lastVocoderPhonetic = data.vocoder_phonetic;
+              document.getElementById("ptt-status").textContent = "3/4 Answers ready — synthesizing local Tamil voice...";
+            }
+
+            if (data.stage === "audio_ready") {
+              const t = data.telemetry || {};
+              document.getElementById("m-cost").textContent = t.cloud_tts_cost || "$0.00";
+              document.getElementById("m-cloud-audio").textContent = t.cloud_audio_tokens ?? 0;
+              document.getElementById("m-avoided-tok").textContent = t.avoided_cloud_audio_tokens ?? 0;
+              document.getElementById("m-tts").textContent = `${t.tts_ms ?? 0} ms (RTF ${t.rtf ?? 0})`;
+              document.getElementById("m-total").textContent = `${t.total_ms ?? 0} ms`;
+
+              if (data.audio_b64) playBase64Wav(data.audio_b64);
+              if (data.remaining_sentences && data.remaining_sentences.length > 0) {
+                fetchRemainingChunks(data.remaining_sentences, selectedVoice, controller.signal)
+                  .catch(err => { if (err.name !== "AbortError") console.error(err); });
+              }
+
+              const log = document.getElementById("qa-log");
+              const entry = document.createElement("div");
+              entry.innerHTML = `<div class="q"><b>Q (${Math.floor(ts)}s):</b> ${capturedTranscript}</div>` +
+                                `<div class="a"><b>A:</b> ${capturedHud}</div>`;
+              log.prepend(entry);
+              document.getElementById("ptt-status").textContent = "4/4 Playing local audio. Hold SPACE anytime to interrupt.";
+            }
+
+            if (data.stage === "done") {
+              if (data.status === "noise_rejected") {
+                const dot = document.getElementById("mic-dot");
+                dot.className = "mic-dot amber";
+                setTimeout(() => { dot.className = "mic-dot"; }, 1800);
+              }
+              if (data.status === "resume") {
+                if (player && player.playVideo) player.playVideo();
+                document.getElementById("ptt-status").textContent = "Resumed lecture via voice command.";
+                return;
+              }
+              if (data.status === "timeout" && data.local_context_30s) {
+                document.getElementById("local-context-card").style.display = "block";
+                document.getElementById("local-context-text").textContent = data.local_context_30s;
+              }
+              const engEl = document.getElementById("english-answer");
+              if (engEl && data.english_answer !== undefined) engEl.textContent = data.english_answer;
+              if (data.hud_text) document.getElementById("hud-answer").innerHTML = highlightTerms(data.hud_text, data.locked_terms);
+              if (data.audio_b64) playBase64Wav(data.audio_b64);
+              document.getElementById("ptt-status").textContent = "Ready. Hold SPACE to ask another question.";
+            }
+          }
+        }
+      } catch (err) {
+        if (err.name === "AbortError") return;
+        document.getElementById("ptt-status").textContent = "Request failed—check terminal logs.";
+        console.error(err);
+      }
     }
 
-    async function testReplay() {
-      const res = await fetch("/api/replay", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ vocoder_phonetic: "ஐகன்வேல்யூ", timbre_id: "buddy" })
+    async function fetchRemainingChunks(sentences, voiceProfile, signal) {
+      for (const sentence of sentences) {
+        if (signal.aborted) return;
+        const res = await fetch("/api/tts_chunk", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: sentence, voice_profile: voiceProfile }),
+          cache: "no-store",
+          signal
+        });
+        const chunk = await res.json();
+        if (signal.aborted) return;
+
+        if (chunk.audio_b64) {
+          audioQueue.push(chunk.audio_b64);
+          if (!isPlayingQueue) playNextInQueue();
+        }
+
+        const avoidedEl = document.getElementById("m-avoided-tok");
+        if (avoidedEl) {
+          const current = parseInt(avoidedEl.textContent || "0", 10);
+          avoidedEl.textContent = current + (chunk.avoided_tts_audio_tokens || 0);
+        }
+      }
+    }
+
+    async function selectVoice(voice) {
+      selectedVoice = voice;
+      document.querySelectorAll(".voice-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.voice === voice);
       });
-      out.textContent = JSON.stringify(await res.json(), null, 2);
+
+      if (!lastVocoderPhonetic) return;
+      stopAllAudioAndRequests();
+      const controller = new AbortController();
+      activeController = controller;
+
+      document.getElementById("ptt-status").textContent = `Replaying locally as ${voice} (0 cloud calls)...`;
+
+      try {
+        const res = await fetch("/api/replay", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ vocoder_phonetic: lastVocoderPhonetic, timbre_id: voice }),
+          cache: "no-store",
+          signal: controller.signal
+        });
+        const data = await res.json();
+        if (controller.signal.aborted) return;
+
+        document.getElementById("m-tts").textContent = `${data.synthesis_ms} ms (RTF ${data.rtf})`;
+        document.getElementById("m-llm").textContent = `0 ms (Local Replay)`;
+        if (data.audio_b64) playBase64Wav(data.audio_b64);
+        document.getElementById("ptt-status").textContent = `Replayed locally as ${voice} (0 cloud calls).`;
+      } catch (err) {
+        if (err.name === "AbortError") return;
+        console.error(err);
+      }
+    }
+
+    function playNextInQueue() {
+      if (audioQueue.length === 0) {
+        isPlayingQueue = false;
+        return;
+      }
+      isPlayingQueue = true;
+      const nextB64 = audioQueue.shift();
+      currentAudio = new Audio("data:audio/wav;base64," + nextB64);
+      currentAudio.currentTime = 0;
+      currentAudio.onended = () => playNextInQueue();
+      currentAudio.play().catch(err => {
+        if (err.name !== "AbortError") console.error(err);
+        isPlayingQueue = false;
+      });
+    }
+
+    function playBase64Wav(b64) {
+      if (currentAudio) {
+        currentAudio.onended = null;
+        currentAudio.pause();
+        currentAudio.src = "";
+      }
+      audioQueue = [b64];
+      isPlayingQueue = false;
+      playNextInQueue();
     }
   </script>
 </body>
