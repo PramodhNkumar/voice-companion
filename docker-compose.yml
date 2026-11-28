@@ -1,11 +1,8 @@
 # Objective: Expose port 3000 and boot without requiring .env
 services:
-  voice-companion:
+  app:
     build: .
     ports:
       - "3000:3000"
     environment:
       - LLM_API_KEY=${LLM_API_KEY:-}
-      - LLM_API_BASE=${LLM_API_BASE:-https://generativelanguage.googleapis.com/v1beta/openai/}
-      - LLM_MODEL=${LLM_MODEL:-gemini-4-neon}
-    restart: unless-stopped

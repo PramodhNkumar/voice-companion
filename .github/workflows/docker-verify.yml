@@ -1,0 +1,22 @@
+name: Verify Docker Build
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image from scratch
+        run: docker compose build
+
+      - name: Verify container boots on port 3000
+        run: |
+          docker compose up -d
+          sleep 10
+          curl -f http://localhost:3000 || (docker compose logs && exit 1)
+          docker compose down

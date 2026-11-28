@@ -1,15 +1,16 @@
 # Objective: Python dependencies for CPU-only execution
 --extra-index-url https://download.pytorch.org/whl/cpu
 torch
+torchaudio
 fastapi
-uvicorn
+uvicorn[standard]
 python-multipart
-youtube-transcript-api
+python-dotenv
+httpx
+google-genai
+faster-whisper
 transformers
 scipy
 numpy
-faster-whisper
-silero-vad
-rapidfuzz
-httpx
-python-dotenv
+soundfile
+youtube-transcript-api
