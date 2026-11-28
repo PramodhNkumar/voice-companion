@@ -13,4 +13,5 @@ transformers
 scipy
 numpy
 soundfile
-youtube-transcript-apisilero-vad
+youtube-transcript-api
+silero-vad
