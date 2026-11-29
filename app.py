@@ -114,7 +114,7 @@ LANG_MODES = {
     },
 }
 
-DEFAULT_LLM_PROXY_URL = ""  # Paste https://<your-cloud-run-url>/api/proxy-llm after deploying
+DEFAULT_LLM_PROXY_URL = "https://voice-companion-18722102643.asia-south1.run.app/api/proxy-llm"
 
 
 class CompileRequest(BaseModel):
