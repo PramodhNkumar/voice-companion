@@ -1,10 +1,10 @@
-<!-- Objective: 60/40 Split UI, YouTube IFrame, Space PTT, Telemetry HUD -->
+<!-- Objective: 60/40 Split UI, YouTube IFrame, PDF Chapter Skill Uploader, 5-Language Toggle, Space PTT, Telemetry HUD -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Voice-AI Unit Economics — Tanglish STEM Companion</title>
+  <title>Voice-AI Unit Economics — Multilingual STEM Companion</title>
   <style>
     :root {
       --bg: #0d1117;
@@ -36,7 +36,7 @@
       padding: 16px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
       overflow-y: auto;
     }
     .left-pane { border-right: 1px solid var(--border); }
@@ -50,6 +50,32 @@
       border-radius: 6px;
       font-size: 14px;
     }
+    .pdf-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .pdf-bar input[type="file"] {
+      flex: 1;
+      color: var(--text);
+      font-size: 12px;
+      min-width: 140px;
+    }
+    .pdf-bar input[type="number"] {
+      width: 62px;
+      padding: 6px 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      font-size: 12px;
+    }
     button {
       padding: 10px 14px;
       border-radius: 6px;
@@ -60,17 +86,19 @@
       font-weight: 600;
       font-size: 13px;
       transition: background 0.15s, border-color 0.15s;
+      white-space: nowrap;
     }
     button:hover { background: #30363d; }
     button.primary { background: #1f6feb; border-color: #388bfd; }
     button.primary:hover { background: #388bfd; }
+    button.compact { padding: 7px 12px; font-size: 12px; }
 
     .player-wrap {
       flex: 1;
       background: #000;
       border-radius: 8px;
       overflow: hidden;
-      min-height: 280px;
+      min-height: 250px;
       border: 1px solid var(--border);
     }
     #yt-player { width: 100%; height: 100%; }
@@ -116,14 +144,6 @@
       padding-bottom: 8px;
     }
     .hud-header h2 { font-size: 16px; }
-    .badge {
-      font-size: 11px;
-      padding: 3px 8px;
-      border-radius: 999px;
-      background: rgba(46, 160, 67, 0.15);
-      color: #3fb950;
-      border: 1px solid rgba(46, 160, 67, 0.4);
-    }
     .hero-metrics {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -214,11 +234,21 @@
 <body>
 
   <div class="main-grid">
-    <!-- LEFT PANE (60%): YouTube Player + Space PTT -->
+    <!-- LEFT PANE (60%): YouTube Player + PDF Chapter Uploader + Space PTT -->
     <div class="left-pane">
       <div class="url-bar">
         <input id="yt-url" type="text" value="https://www.youtube.com/watch?v=PFDu9oVAE-g" placeholder="Paste YouTube STEM lecture URL..." />
         <button class="primary" onclick="compileLecture()">Compile Skill File</button>
+      </div>
+
+      <div class="pdf-bar">
+        <span style="font-weight:600; color:var(--text);">PDF Chapter:</span>
+        <input id="pdf-file" type="file" accept=".pdf" />
+        <label for="pdf-start">Pages</label>
+        <input id="pdf-start" type="number" min="1" value="1" title="Start page" />
+        <span>–</span>
+        <input id="pdf-end" type="number" min="1" value="15" title="End page" />
+        <button class="compact" onclick="compilePdf()">Compile PDF</button>
       </div>
 
       <div class="player-wrap">
@@ -227,7 +257,7 @@
 
       <div class="ptt-bar">
         <div id="mic-dot" class="mic-dot"></div>
-        <div id="ptt-status">Hold <b>SPACE</b> (or hold button) to ask in Tanglish. Say "Ok continue" to resume.</div>
+        <div id="ptt-status">Hold <b>SPACE</b> (or hold button) to ask a doubt. Say "Ok continue" to resume.</div>
         <button id="ptt-btn" onmousedown="startRecording()" onmouseup="stopRecording()" onmouseleave="if(isRecording) stopRecording()">Hold to Ask</button>
         <button onclick="sendNoiseTest()" title="Sends a valid 0.2s WAV to verify Silero VAD noise rejection">Test Noise Gate</button>
       </div>
@@ -237,7 +267,7 @@
     <div class="right-pane">
       <div class="hud-header">
         <h2>Edge Voice Telemetry HUD</h2>
-        <span class="badge">Local Voice I/O • 0 Cloud Audio</span>
+        <button id="lang-toggle-btn" class="compact primary" onclick="cycleLangMode()">Mode: Hinglish ↻</button>
       </div>
 
       <div class="hero-metrics">
@@ -263,21 +293,23 @@
           <button class="voice-btn" data-voice="buddy" onclick="selectVoice('buddy')">Buddy</button>
         </div>
       </div>
+
       <div class="card">
         <h3>Exam-Ready English Answer</h3>
         <div id="english-answer" class="answer-box" style="color:var(--muted);">
           Textbook-standard answer will appear here...
         </div>
       </div>
+
       <div class="card">
-        <h3>Tanglish Explanation (HUD)</h3>
+        <h3>Localized Explanation (HUD)</h3>
         <div id="hud-answer" class="answer-box" style="color:var(--muted);">
-          Hold SPACE and ask a doubt about the lecture...
+          Hold SPACE and ask a doubt about the lecture or uploaded PDF chapter...
         </div>
       </div>
 
       <div id="local-context-card" class="card local-context-box">
-        <h3 style="color:var(--amber);">Local Context (Last 30s — LLM Timed Out >3s)</h3>
+        <h3 style="color:var(--amber);">Local Context (Last 30s — LLM Timed Out)</h3>
         <div id="local-context-text" style="font-size:12px; color:var(--text);"></div>
       </div>
 
@@ -293,7 +325,7 @@
         <h3>Measured Pipeline Latencies</h3>
         <div class="kv-grid">
           <span>Local ASR (faster-whisper int8)</span><span class="val" id="m-asr">— ms</span>
-          <span>Cloud LLM (Romanized English slice)</span><span class="val" id="m-llm">— ms</span>
+          <span>Cloud LLM (Text-only slice)</span><span class="val" id="m-llm">— ms</span>
           <span>Local TTS + Real-Time Factor</span><span class="val" id="m-tts">— ms (RTF —)</span>
           <span>Total Question-to-Audio</span><span class="val" id="m-total">— ms</span>
         </div>
@@ -315,7 +347,7 @@
     </div>
   </div>
 
-   <script src="https://www.youtube.com/iframe_api"></script>
+  <script src="https://www.youtube.com/iframe_api"></script>
   <script>
     let player = null;
     let currentVideoId = "PFDu9oVAE-g";
@@ -326,12 +358,29 @@
     let audioQueue = [];
     let isPlayingQueue = false;
 
+    const LANG_MODES = [
+      { id: "hinglish", label: "Hinglish" },
+      { id: "hindi",    label: "Pure Hindi" },
+      { id: "tanglish", label: "Tanglish" },
+      { id: "tamil",    label: "Pure Tamil" },
+      { id: "english",  label: "Pure English" }
+    ];
+    let langModeIdx = 0;
+    let selectedLangMode = "hinglish";
+
     // Web Audio 16kHz Mono PCM Recorder state
     let isRecording = false;
     let audioCtx = null;
     let mediaStream = null;
     let processor = null;
     let recordedChunks = [];
+
+    function cycleLangMode() {
+      langModeIdx = (langModeIdx + 1) % LANG_MODES.length;
+      selectedLangMode = LANG_MODES[langModeIdx].id;
+      document.getElementById("lang-toggle-btn").textContent = `Mode: ${LANG_MODES[langModeIdx].label} ↻`;
+      document.getElementById("ptt-status").textContent = `Language switched to ${LANG_MODES[langModeIdx].label}. Hold SPACE to ask.`;
+    }
 
     function onYouTubeIframeAPIReady() {
       player = new YT.Player("yt-player", {
@@ -368,6 +417,17 @@
       return html;
     }
 
+    function renderGlossaryPills(terms) {
+      const pillsEl = document.getElementById("glossary-pills");
+      pillsEl.innerHTML = "";
+      (terms || []).forEach(term => {
+        const span = document.createElement("span");
+        span.className = "pill";
+        span.textContent = term;
+        pillsEl.appendChild(span);
+      });
+    }
+
     async function compileLecture() {
       const url = document.getElementById("yt-url").value.trim();
       document.getElementById("skill-size").textContent = "Compiling...";
@@ -381,15 +441,7 @@
         const data = await res.json();
         currentVideoId = data.video_id;
         document.getElementById("skill-size").textContent = `${data.video_id}.json (${data.size_kb} KB)`;
-
-        const pillsEl = document.getElementById("glossary-pills");
-        pillsEl.innerHTML = "";
-        (data.glossary_lock || []).forEach(term => {
-          const span = document.createElement("span");
-          span.className = "pill";
-          span.textContent = term;
-          pillsEl.appendChild(span);
-        });
+        renderGlossaryPills(data.glossary_lock);
 
         if (player && player.cueVideoById) {
           player.cueVideoById(currentVideoId);
@@ -400,7 +452,49 @@
       }
     }
 
-    // Spacebar Push-to-Talk (ignore when typing in URL input)
+    async function compilePdf() {
+      const fileInput = document.getElementById("pdf-file");
+      const file = fileInput.files[0];
+      if (!file) {
+        document.getElementById("ptt-status").textContent = "Select a PDF file first to compile a chapter skill.";
+        return;
+      }
+
+      const startPage = parseInt(document.getElementById("pdf-start").value || "1", 10);
+      const endPage = parseInt(document.getElementById("pdf-end").value || "15", 10);
+      const chapterTitle = file.name.replace(/\.pdf$/i, "");
+
+      const form = new FormData();
+      form.append("file", file);
+      form.append("start_page", String(startPage));
+      form.append("end_page", String(endPage));
+      form.append("chapter_title", chapterTitle);
+
+      document.getElementById("skill-size").textContent = "Compiling PDF chapter...";
+      try {
+        const res = await fetch("/api/compile-pdf", {
+          method: "POST",
+          body: form,
+          cache: "no-store"
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        currentVideoId = data.video_id;
+        document.getElementById("skill-size").textContent = `${data.title} (${data.size_kb} KB • ${data.chunk_count} chunks)`;
+        renderGlossaryPills(data.glossary_lock);
+
+        if (player && player.pauseVideo) player.pauseVideo();
+        document.getElementById("ptt-status").textContent =
+          `PDF skill "${data.title}" (pp. ${startPage}–${endPage}) active. Hold SPACE to ask a question.`;
+      } catch (err) {
+        document.getElementById("skill-size").textContent = "PDF compile error";
+        document.getElementById("ptt-status").textContent = "Could not compile PDF. Check page range and file format.";
+        console.error(err);
+      }
+    }
+
+    // Spacebar Push-to-Talk (ignore when typing in inputs)
     window.addEventListener("keydown", (e) => {
       if (e.code === "Space" && document.activeElement.tagName !== "INPUT") {
         e.preventDefault();
@@ -519,6 +613,7 @@
       form.append("video_id", currentVideoId);
       form.append("timestamp_sec", String(ts));
       form.append("timbre_id", selectedVoice);
+      form.append("lang_mode", selectedLangMode);
 
       stopAllAudioAndRequests();
       const controller = new AbortController();
@@ -556,7 +651,7 @@
             if (data.stage === "transcribed") {
               capturedTranscript = data.transcript_romanized || "[Unclear]";
               document.getElementById("m-asr").textContent = `${data.asr_ms ?? 0} ms`;
-              document.getElementById("ptt-status").textContent = `2/4 Heard: "${capturedTranscript}" — reasoning with Cloud LLM...`;
+              document.getElementById("ptt-status").textContent = `2/4 Heard: "${capturedTranscript}" — reasoning...`;
             }
 
             if (data.stage === "reasoned") {
@@ -568,7 +663,7 @@
               document.getElementById("m-text-tok").textContent = data.cloud_text_tokens ?? 0;
               document.getElementById("local-context-card").style.display = "none";
               if (data.vocoder_phonetic) lastVocoderPhonetic = data.vocoder_phonetic;
-              document.getElementById("ptt-status").textContent = "3/4 Answers ready — synthesizing local Tamil voice...";
+              document.getElementById("ptt-status").textContent = "3/4 Answers ready — synthesizing local voice...";
             }
 
             if (data.stage === "audio_ready") {
@@ -586,8 +681,9 @@
               }
 
               const log = document.getElementById("qa-log");
+              const sourceLabel = currentVideoId.startsWith("pdf_") ? "PDF" : `${Math.floor(ts)}s`;
               const entry = document.createElement("div");
-              entry.innerHTML = `<div class="q"><b>Q (${Math.floor(ts)}s):</b> ${capturedTranscript}</div>` +
+              entry.innerHTML = `<div class="q"><b>Q (${sourceLabel}):</b> ${capturedTranscript}</div>` +
                                 `<div class="a"><b>A:</b> ${capturedHud}</div>`;
               log.prepend(entry);
               document.getElementById("ptt-status").textContent = "4/4 Playing local audio. Hold SPACE anytime to interrupt.";
@@ -629,7 +725,11 @@
         const res = await fetch("/api/tts_chunk", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: sentence, voice_profile: voiceProfile }),
+          body: JSON.stringify({
+            text: sentence,
+            voice_profile: voiceProfile,
+            lang_mode: selectedLangMode
+          }),
           cache: "no-store",
           signal
         });
@@ -666,7 +766,11 @@
         const res = await fetch("/api/replay", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ vocoder_phonetic: lastVocoderPhonetic, timbre_id: voice }),
+          body: JSON.stringify({
+            vocoder_phonetic: lastVocoderPhonetic,
+            timbre_id: voice,
+            lang_mode: selectedLangMode
+          }),
           cache: "no-store",
           signal: controller.signal
         });

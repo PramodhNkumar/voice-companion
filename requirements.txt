@@ -16,3 +16,4 @@ soundfile
 youtube-transcript-api
 silero-vad
 rapidfuzz
+pypdf
