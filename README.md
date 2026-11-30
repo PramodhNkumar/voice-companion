@@ -163,7 +163,12 @@ The pipeline is split into two phases — **Ingestion (text-only)** and **Live Q
 ### Phase A: Study Material Ingestion (Text Only)
 1. **YouTube or PDF Input:** The user pastes a YouTube URL (`POST /api/compile`) or uploads a textbook PDF with a page range (`POST /api/compile-pdf`).
 2. **Skill Compilation:** `skill_compiler.py` or `pdf_chapter_compiler.py` strips filler, chunks the content (by timestamps for video, by page numbers for PDF), extracts top technical terms into `glossary_lock`, and writes a `<50 KB` JSON file to `skills/`.
-3. **UI Sync:** The browser displays the skill file size and renders the `glossary_lock` pills in the bottom bar.
+3. ## Resilient Cloud Execution & Fallback Modes
+Because YouTube frequently blocks automated transcript requests originating from cloud datacenter IPs (such as Google Cloud Run), **Vocoder Zindabad** uses a three-tier context pipeline so the voice tutor remains responsive in both local and hosted environments:
+1. **Disk-Cache-First Skill Loading:** `/api/compile` checks `skills/{video_id}.json` locally before making any external network call, returning pre-compiled `<50 KB` Skill files instantly.
+2. **General Tutor Mode (Graceful Fallback):** If a newly pasted YouTube URL's transcript is blocked on Cloud Run, the player still loads the video immediately and `/api/ask` switches cleanly into **General Tutor Mode**—routing the student's locally transcribed question directly to text-only Gemini reasoning and local Meta MMS-TTS synthesis without injecting unrelated sample context.
+3. **Universal PDF Chapter Compilation:** Uploading any textbook PDF via `/api/compile-pdf` runs 100% locally on the server with zero external dependencies, generating a full `<50 KB` Skill JSON and `RapidFuzz` glossary lock on both local Docker and Cloud Run.
+4. **UI Sync:** The browser displays the skill file size and renders the `glossary_lock` pills in the bottom bar.
 
 ### Phase B: Live Voice Q&A Loop (Sound + Information)
 1. **Audio Capture (Browser):** Holding **`SPACE`** (or **Hold to Ask**) pauses the YouTube player, opens the microphone via the Web Audio API, downsamples the recording to **16 kHz mono PCM WAV**, and sends it with `video_id`, `timestamp_sec`, `timbre_id`, and `lang_mode` to `POST /api/ask`.
