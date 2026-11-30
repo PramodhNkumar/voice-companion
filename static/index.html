@@ -432,32 +432,47 @@
     const match = url.match(/(?:v=|\/embed\/|youtu\.be\/|\/shorts\/)([a-zA-Z0-9_-]{11})/);
     return match ? match[1] : url.trim();
 }
-
-async function compileLecture() {
-    const urlInput = document.getElementById("yt-url").value.trim(); // match your input's exact id
-    const requestedVideoId = extractYouTubeId(urlInput);
-
-    // 1. Immediately load the user's chosen video in the player
-    if (requestedVideoId && requestedVideoId.length === 11) {
-        currentVideoId = requestedVideoId;
-        if (ytPlayer && typeof ytPlayer.loadVideoById === "function") {
-            ytPlayer.loadVideoById(requestedVideoId);
-        } else {
-            initYouTubePlayer(requestedVideoId);
-        }
+function extractYouTubeId(url) {
+      const match = url.match(/(?:v=|\/embed\/|youtu\.be\/|\/shorts\/)([a-zA-Z0-9_-]{11})/);
+      return match ? match[1] : url.trim();
     }
 
-    // 2. Keep your existing fetch("/api/compile", ...) logic below
-    // Just make sure the response handler does NOT overwrite the player with data.video_id
-    // if data.video_id !== requestedVideoId
-}
-        const data = await res.json();
-        currentVideoId = data.video_id;
-        document.getElementById("skill-size").textContent = `${data.video_id}.json (${data.size_kb} KB)`;
-        renderGlossaryPills(data.glossary_lock);
+    async function compileLecture() {
+      const urlEl = document.getElementById("yt-url") || document.getElementById("video-url") || document.querySelector("input[type='text']");
+      const urlInput = urlEl ? urlEl.value.trim() : "";
+      const requestedVideoId = extractYouTubeId(urlInput);
 
+      // 1. Immediately load the user's chosen video in the player
+      if (requestedVideoId && requestedVideoId.length === 11) {
+        currentVideoId = requestedVideoId;
         if (player && player.cueVideoById) {
-          player.cueVideoById(currentVideoId);
+          player.cueVideoById(requestedVideoId);
+        }
+      }
+
+      document.getElementById("skill-size").textContent = "Compiling...";
+
+      try {
+        const res = await fetch("/api/compile", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: urlInput })
+        });
+        const data = await res.json();
+
+        if (data.status === "transcript_blocked") {
+          document.getElementById("skill-size").textContent = "Video loaded (cloud transcript blocked)";
+          return;
+        }
+
+        if (data.video_id) {
+          currentVideoId = data.video_id;
+          document.getElementById("skill-size").textContent = `${data.video_id}.json (${data.size_kb} KB)`;
+          renderGlossaryPills(data.glossary_lock);
+
+          if (player && player.cueVideoById && data.video_id === requestedVideoId) {
+            player.cueVideoById(currentVideoId);
+          }
         }
       } catch (err) {
         document.getElementById("skill-size").textContent = "Compile error";
