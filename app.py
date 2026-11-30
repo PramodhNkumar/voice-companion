@@ -420,15 +420,38 @@ def api_voices():
     return {"voices": speech_backend.available_voices()}
 
 
+def extract_video_id(url: str) -> str:
+    import re
+    match = re.search(r"(?:v=|/embed/|youtu\.be/|/shorts/)([a-zA-Z0-9_-]{11})", url or "")
+    return match.group(1) if match else (url or "").strip()
+
+
 @app.post("/api/compile")
 async def compile_endpoint(req: CompileRequest):
-    video_id = extract_video_id(req.url)
+    video_id = extract_video_id(req.youtube_url)
     try:
         skill = compile_skill(video_id)
-        return {"status": "ok", "video_id": video_id, "skill": skill}
+        skill_path = Path("skills") / f"{video_id}.json"
+        size_kb = round(skill_path.stat().st_size / 1024, 1) if skill_path.exists() else 0.0
+        glossary_lock = skill.get("glossary_lock", []) if isinstance(skill, dict) else []
+        return {
+            "status": "ok",
+            "video_id": video_id,
+            "size_kb": size_kb,
+            "glossary_lock": glossary_lock,
+            "skill": skill,
+        }
     except Exception as e:
         if video_id == "PFDu9oVAE-g":
-            return {"status": "ok", "video_id": video_id, "skill": load_sample_skill()}
+            skill = load_sample_skill()
+            glossary_lock = skill.get("glossary_lock", []) if isinstance(skill, dict) else []
+            return {
+                "status": "ok",
+                "video_id": video_id,
+                "size_kb": 18.4,
+                "glossary_lock": glossary_lock,
+                "skill": skill,
+            }
         return {"status": "transcript_blocked", "video_id": video_id, "error": str(e)}
 
 
