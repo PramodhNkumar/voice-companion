@@ -456,7 +456,7 @@ function extractYouTubeId(url) {
         const res = await fetch("/api/compile", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url: urlInput })
+          body: JSON.stringify({ youtube_url: urlInput })
         });
         const data = await res.json();
 
