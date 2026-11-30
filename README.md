@@ -170,7 +170,7 @@ The pipeline is split into two phases — **Ingestion (text-only)** and **Live Q
 2. **Local Noise Gate (Edge CPU):** `app.py` decodes the WAV bytes to a `float32` array and runs **Silero VAD**. If total detected speech is `< 0.4s`, the pipeline stops immediately and returns a pre-cached local warning WAV — consuming `0` ASR, `0` LLM, and `0` TTS compute.
 3. **Local ASR + Glossary Lock (Edge CPU):** Valid speech goes to **`faster-whisper` (`int8`)**. Any word with probability `< 0.65` is checked via **`rapidfuzz`** against `glossary_lock` to fix misheard STEM jargon.
    * *Stream Stage 1 (`transcribed`):* The transcript and ASR latency are pushed immediately to the UI.
-   * *Voice Command Check:* Saying `"ok continue"` returns a `resume` event and unpauses YouTube.
+
 4. **Local Context Slicing (Edge Disk):** The server pulls either the **last 180 seconds** of YouTube transcript or the **top 6 `rapidfuzz`-matched PDF chunks** for the question.
 5. **Text-Only Cloud Reasoning (Cloud / Proxy):** Only the compact text prompt (question + context slice + glossary) is sent to Gemini — directly on Cloud Run or via the hosted `/api/proxy-llm` route when running locally without a `.env` file.
    * Gemini returns strict JSON with four fields: `english_answer` (exam-ready), `hud_text` (localized display text), `vocoder_phonetic` (pure native script for MMS-TTS), and `locked_terms`.
