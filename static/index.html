@@ -428,16 +428,29 @@
       });
     }
 
-    async function compileLecture() {
-      const url = document.getElementById("yt-url").value.trim();
-      document.getElementById("skill-size").textContent = "Compiling...";
-      try {
-        const res = await fetch("/api/compile", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ youtube_url: url }),
-          cache: "no-store"
-        });
+    function extractYouTubeId(url) {
+    const match = url.match(/(?:v=|\/embed\/|youtu\.be\/|\/shorts\/)([a-zA-Z0-9_-]{11})/);
+    return match ? match[1] : url.trim();
+}
+
+async function compileLecture() {
+    const urlInput = document.getElementById("yt-url").value.trim(); // match your input's exact id
+    const requestedVideoId = extractYouTubeId(urlInput);
+
+    // 1. Immediately load the user's chosen video in the player
+    if (requestedVideoId && requestedVideoId.length === 11) {
+        currentVideoId = requestedVideoId;
+        if (ytPlayer && typeof ytPlayer.loadVideoById === "function") {
+            ytPlayer.loadVideoById(requestedVideoId);
+        } else {
+            initYouTubePlayer(requestedVideoId);
+        }
+    }
+
+    // 2. Keep your existing fetch("/api/compile", ...) logic below
+    // Just make sure the response handler does NOT overwrite the player with data.video_id
+    // if data.video_id !== requestedVideoId
+}
         const data = await res.json();
         currentVideoId = data.video_id;
         document.getElementById("skill-size").textContent = `${data.video_id}.json (${data.size_kb} KB)`;

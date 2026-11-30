@@ -421,20 +421,15 @@ def api_voices():
 
 
 @app.post("/api/compile")
-def api_compile(req: CompileRequest):
+async def compile_endpoint(req: CompileRequest):
+    video_id = extract_video_id(req.url)
     try:
-        return compile_skill(req.youtube_url)
+        skill = compile_skill(video_id)
+        return {"status": "ok", "video_id": video_id, "skill": skill}
     except Exception as e:
-        print(f"[Compile Fallback] {e}")
-        sample = load_skill("sample_lecture")
-        sample_path = Path("skills/sample_lecture.json")
-        size_kb = round(sample_path.stat().st_size / 1024.0, 2) if sample_path.exists() else 0.0
-        return {
-            "video_id": sample.get("video_id", "PFDu9oVAE-g"),
-            "size_kb": size_kb,
-            "glossary_lock": sample.get("glossary_lock", []),
-            "note": "Loaded bundled sample_lecture.json fallback",
-        }
+        if video_id == "PFDu9oVAE-g":
+            return {"status": "ok", "video_id": video_id, "skill": load_sample_skill()}
+        return {"status": "transcript_blocked", "video_id": video_id, "error": str(e)}
 
 
 @app.post("/api/compile-pdf")
