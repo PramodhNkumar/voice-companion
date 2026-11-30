@@ -1,4 +1,5 @@
 # Objective: FastAPI server orchestrating VAD, Whisper, RapidFuzz, LLM (with keyless proxy), and Multilingual TTS
+# Objective: FastAPI server orchestrating VAD, Whisper, RapidFuzz, LLM (with keyless proxy), and Multilingual TTS
 import asyncio
 import base64
 import io
@@ -421,7 +422,6 @@ def api_voices():
 
 
 def extract_video_id(url: str) -> str:
-    import re
     match = re.search(r"(?:v=|/embed/|youtu\.be/|/shorts/)([a-zA-Z0-9_-]{11})", url or "")
     return match.group(1) if match else (url or "").strip()
 
@@ -429,9 +429,23 @@ def extract_video_id(url: str) -> str:
 @app.post("/api/compile")
 async def compile_endpoint(req: CompileRequest):
     video_id = extract_video_id(req.youtube_url)
+    skill_path = Path("skills") / f"{video_id}.json"
+
+    # 1. Return pre-compiled local skill immediately if it exists on disk
+    if skill_path.exists():
+        skill = json.loads(skill_path.read_text(encoding="utf-8"))
+        size_kb = round(skill_path.stat().st_size / 1024, 1)
+        glossary_lock = skill.get("glossary_lock", []) if isinstance(skill, dict) else []
+        return {
+            "status": "ok",
+            "video_id": video_id,
+            "size_kb": size_kb,
+            "glossary_lock": glossary_lock,
+            "skill": skill,
+        }
+
     try:
         skill = compile_skill(video_id)
-        skill_path = Path("skills") / f"{video_id}.json"
         size_kb = round(skill_path.stat().st_size / 1024, 1) if skill_path.exists() else 0.0
         glossary_lock = skill.get("glossary_lock", []) if isinstance(skill, dict) else []
         return {
@@ -443,7 +457,7 @@ async def compile_endpoint(req: CompileRequest):
         }
     except Exception as e:
         if video_id == "PFDu9oVAE-g":
-            skill = load_sample_skill()
+            skill = load_skill(video_id)
             glossary_lock = skill.get("glossary_lock", []) if isinstance(skill, dict) else []
             return {
                 "status": "ok",
@@ -540,10 +554,12 @@ async def api_ask(
     async def event_stream():
         t_total_start = time.perf_counter()
         skill_path = Path("skills") / f"{video_id}.json"
-        if skill_path.exists():
+        has_skill = skill_path.exists()
+        if has_skill:
             skill = json.loads(skill_path.read_text(encoding="utf-8"))
         else:
-            skill = load_skill(video_id)
+            # General Tutor Mode: no JSON skill file, never fall back to Eigenvalues
+            skill = {"video_id": video_id, "glossary_lock": [], "chunks": []}
         glossary = skill.get("glossary_lock", [])
 
         # 1. Local VAD Gate
@@ -633,8 +649,16 @@ async def api_ask(
             }) + "\n"
             return
 
-        # 3. Cloud LLM (with hosted proxy + dynamic RapidFuzz Skill JSON fallback)
-        ctx_180, ctx_30 = _slice_context(skill, timestamp_sec, question=transcript_romanized)
+        # 3. Cloud LLM (with hosted proxy + General Tutor Mode + dynamic RapidFuzz fallback)
+        if has_skill:
+            ctx_180, ctx_30 = _slice_context(skill, timestamp_sec, question=transcript_romanized)
+        else:
+            ctx_180 = (
+                "No lecture transcript or PDF skill file is loaded for this video. "
+                "Answer the student's spoken question directly as an expert, clear STEM tutor."
+            )
+            ctx_30 = ctx_180
+
         t_llm = time.perf_counter()
         llm_json, cloud_text_tokens, llm_status = await _call_cloud_llm(
             transcript_romanized,
